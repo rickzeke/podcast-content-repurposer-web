@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>播转 - AI播客/音频转多平台内容工具</title>
+<style>
+/* ========== CSS Variables & Reset ========== */
+:root {
+  --bg-primary: #0a0a0f;
+  --bg-secondary: #12121a;
+  --bg-card: #1a1a28;
+  --bg-card-hover: #222236;
+  --bg-input: #0f0f1a;
+  --border: #2a2a3e;
+  --border-focus: #6c5ce7;
+  --text-primary: #f0f0f5;
+  --text-secondary: #a0a0b8;
+  --text-muted: #686880;
+  --accent: #6c5ce7;
+  --accent-light: #a29bfe;
+  --accent-glow: rgba(108,92,231,0.3);
+  --gradient-1: linear-gradient(135deg, #6c5ce7, #a29bfe);
+  --gradient-2: linear-gradient(135deg, #e17055, #fdcb6e);
+  --gradient-3: linear-gradient(135deg, #00b894, #55efc4);
+  --gradient-4: linear-gradient(135deg, #0984e3, #74b9ff);
+  --success: #00b894;
+  --warning: #fdcb6e;
+  --error: #e17055;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.3);
+  --shadow-lg: 0 8px 48px rgba(0,0,0,0.4);
+  --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html { font-size:16px; scroll-behavior:smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ========== Background Effects ========== */
+.bg-grid {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
+  background-size: 40px 40px;
+  opacity: 0.3;
+}
+.bg-glow {
+  position: fixed; z-index: 0; pointer-events: none;
+  border-radius: 50%; filter: blur(120px); opacity: 0.15;
+}
+.bg-glow-1 { width:500px; height:500px; background:var(--accent); top:-100px; left:-100px; animation: float1 20s ease-in-out infinite; }
+.bg-glow-2 { width:400px; height:400px; background:#e17055; bottom:-100px; right:-100px; animation: float2 25s ease-in-out infinite; }
+.bg-glow-3 { width:300px; height:300px; background:#00b894; top:50%; left:50%; animation: float3 18s ease-in-out infinite; }
+@keyframes float1 {
+  0%,100% { transform:translate(0,0) scale(1); }
+  33% { transform:translate(100px,50px) scale(1.1); }
+  66% { transform:translate(-50px,100px) scale(0.9); }
+}
+@keyframes float2 {
+  0%,100% { transform:translate(0,0) scale(1); }
+  33% { transform:translate(-80px,-80px) scale(1.15); }
+  66% { transform:translate(60px,-30px) scale(0.85); }
+}
+@keyframes float3 {
+  0%,100% { transform:translate(0,0) scale(1); }
+  50% { transform:translate(-60px,-60px) scale(1.2); }
+}
+
+/* ========== Layout ========== */
+.app-container {
+  position: relative; z-index: 1;
+  max-width: 1400px; margin: 0 auto; padding: 20px;
+}
+header {
+  text-align: center; padding: 40px 20px 30px;
+}
+.header-logo {
+  font-size: 3rem; font-weight: 800; letter-spacing: -1px;
+  background: var(--gradient-1); -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 8px;
+}
+.header-sub {
+  font-size: 1.1rem; color: var(--text-secondary);
+  font-weight: 400;
+}
+.header-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 20px; padding: 6px 16px; margin-top: 12px;
+  font-size: 0.85rem; color: var(--text-secondary);
+}
+.header-badge .dot { width:8px; height:8px; background:var(--success); border-radius:50%; animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse {
+  0%,100% { opacity:1; }
+  50% { opacity:0.4; }
+}
+
+/* ========== Main Layout ========== */
+.main-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+  margin-top: 10px;
+}
+@media(max-width:960px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
+
+/* ========== Cards ========== */
+.card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 24px;
+  transition: var(--transition);
+}
+.card:hover { border-color: var(--border-focus); box-shadow: 0 0 30px var(--accent-glow); }
+.card-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 20px; padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.card-header .icon { font-size: 1.5rem; }
+.card-header h2 { font-size:1.15rem; font-weight:600; }
+
+/* ========== Upload Zone ========== */
+.upload-zone {
+  border: 2px dashed var(--border); border-radius: var(--radius);
+  padding: 40px 20px; text-align: center; cursor: pointer;
+  transition: var(--transition); position: relative;
+  background: var(--bg-input);
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--accent); background: var(--bg-card-hover);
+  box-shadow: 0 0 30px var(--accent-glow);
+}
+.upload-zone .upload-icon { font-size: 3rem; margin-bottom: 12px; display:block; }
+.upload-zone .upload-text { font-size:1rem; color:var(--text-secondary); }
+.upload-zone .upload-hint { font-size:0.8rem; color:var(--text-muted); margin-top:8px; }
+.upload-zone input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; }
+
+.file-info {
+  display: none; align-items: center; gap: 12px;
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 12px 16px; margin-top: 12px;
+}
+.file-info.show { display:flex; }
+.file-info .fi-icon { font-size:1.5rem; }
+.file-info .fi-name { flex:1; font-size:0.9rem; word-break:break-all; }
+.file-info .fi-remove { cursor:pointer; color:var(--text-muted); font-size:1.2rem; transition:var(--transition); }
+.file-info .fi-remove:hover { color:var(--error); }
+
+/* ========== Audio Player ========== */
+.audio-player {
+  display: none; margin-top: 16px;
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+}
+.audio-player.show { display:block; }
+.ap-controls { display:flex; align-items:center; gap:12px; }
+.ap-btn {
+  background: var(--gradient-1); border:none; color:white;
+  width:44px; height:44px; border-radius:50%; cursor:pointer;
+  font-size:1.2rem; transition: var(--transition); display:flex;
+  align-items:center; justify-content:center;
+}
+.ap-btn:hover { transform:scale(1.08); box-shadow: 0 0 20px var(--accent-glow); }
+.ap-progress {
+  flex:1; height:4px; background:var(--border); border-radius:2px;
+  cursor:pointer; position:relative;
+}
+.ap-progress-fill {
+  height:100%; background:var(--gradient-1); border-radius:2px;
+  transition:width 0.1s linear; width:0%;
+}
+.ap-time { font-size:0.8rem; color:var(--text-muted); min-width:90px; text-align:center; }
+
+/* ========== Tabs ========== */
+.platform-tabs {
+  display: flex; gap: 6px; margin-bottom: 24px;
+  background: var(--bg-input); border-radius: var(--radius);
+  padding: 4px; border: 1px solid var(--border);
+}
+.platform-tab {
+  flex:1; padding: 10px 16px; text-align: center;
+  border-radius: var(--radius-sm); cursor: pointer;
+  font-size: 0.9rem; font-weight: 500; transition: var(--transition);
+  color: var(--text-secondary); border: none; background: transparent;
+}
+.platform-tab:hover { color: var(--text-primary); }
+.platform-tab.active {
+  background: var(--gradient-1); color: white; font-weight: 600;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+
+/* ========== Buttons ========== */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 24px; border-radius: var(--radius); font-size: 0.95rem;
+  font-weight: 600; cursor: pointer; transition: var(--transition);
+  border: none; font-family: inherit;
+}
+.btn-primary {
+  background: var(--gradient-1); color: white;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 24px var(--accent-glow); }
+.btn-primary:disabled { opacity:0.5; cursor:not-allowed; transform:none; box-shadow:none; }
+.btn-secondary {
+  background: var(--bg-card); color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { border-color: var(--accent); background: var(--bg-card-hover); }
+.btn-sm { padding: 8px 16px; font-size:0.85rem; border-radius:var(--radius-sm); }
+.btn-icon { width:36px; height:36px; padding:0; border-radius:50%; justify-content:center; }
+.btn-success { background: var(--success); color: white; }
+.btn-warning { background: var(--warning); color: #1a1a1a; }
+.btn-full { width: 100%; justify-content: center; }
+
+/* ========== Style Selector ========== */
+.style-selector {
+  display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap;
+}
+.style-chip {
+  padding: 6px 14px; border-radius: 20px; font-size:0.82rem;
+  cursor: pointer; transition: var(--transition); border: 1px solid var(--border);
+  background: var(--bg-input); color: var(--text-secondary);
+}
+.style-chip:hover { border-color: var(--accent); color: var(--text-primary); }
+.style-chip.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+/* ========== Content Output ========== */
+.output-section { display: none; }
+.output-section.show { display: block; }
+.output-content {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px;
+  min-height: 200px; max-height: 500px; overflow-y: auto;
+  white-space: pre-wrap; word-break: break-word;
+  font-size: 0.9rem; line-height: 1.8; color: var(--text-primary);
+}
+.output-content::-webkit-scrollbar { width: 6px; }
+.output-content::-webkit-scrollbar-track { background: transparent; }
+.output-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.output-actions {
+  display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+}
+
+/* ========== Extraction Display ========== */
+.extraction-box {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; margin-top: 16px;
+}
+.extraction-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+.extraction-item:last-child { border-bottom: none; }
+.extraction-item .ei-icon {
+  font-size: 1.2rem; min-width: 28px; text-align: center;
+}
+.extraction-item .ei-label { font-size:0.8rem; color:var(--text-muted); margin-bottom:2px; }
+.extraction-item .ei-text { font-size:0.9rem; color:var(--text-primary); }
+
+/* ========== Transcription Display ========== */
+.transcription-box {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; margin-top: 16px;
+  max-height: 300px; overflow-y: auto; font-size:0.88rem;
+  line-height: 1.8; color: var(--text-secondary);
+  display: none;
+}
+.transcription-box.show { display: block; }
+.transcription-box::-webkit-scrollbar { width: 6px; }
+.transcription-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ========== Progress Bar ========== */
+.progress-bar {
+  height: 4px; background: var(--border); border-radius: 2px;
+  margin-top: 12px; overflow: hidden; display: none;
+}
+.progress-bar.show { display: block; }
+.progress-fill {
+  height: 100%; background: var(--gradient-1); border-radius: 2px;
+  width: 0%; transition: width 0.3s ease;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% { opacity: 1; }
+  50% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+/* ========== History Panel ========== */
+.history-panel {
+  margin-top: 24px;
+}
+.history-list { display: flex; flex-direction: column; gap: 8px; }
+.history-item {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 16px;
+  cursor: pointer; transition: var(--transition);
+  display: flex; align-items: center; gap: 12px;
+}
+.history-item:hover { border-color: var(--accent); background: var(--bg-card-hover); }
+.history-item .hi-platform {
+  font-size:0.75rem; padding:2px 8px; border-radius:10px;
+  font-weight:500;
+}
+.hi-platform.xhs { background: rgba(225,112,85,0.2); color:#e17055; }
+.hi-platform.dy { background: rgba(0,184,148,0.2); color:#00b894; }
+.hi-platform.gzh { background: rgba(9,132,227,0.2); color:#74b9ff; }
+.history-item .hi-title { flex:1; font-size:0.9rem; }
+.history-item .hi-time { font-size:0.75rem; color:var(--text-muted); }
+.history-item .hi-delete {
+  color:var(--text-muted); cursor:pointer; transition:var(--transition); font-size:1.1rem;
+}
+.history-item .hi-delete:hover { color:var(--error); }
+.history-empty { text-align:center; padding:40px; color:var(--text-muted); font-size:0.9rem; }
+
+/* ========== Demo/Guide Section ========== */
+.demo-section { margin-top: 24px; }
+.demo-cards { display: grid; grid-template-columns: repeat(3,1fr); gap:16px; margin-top:12px; }
+@media(max-width:768px) { .demo-cards { grid-template-columns:1fr; } }
+.demo-card {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px; cursor: pointer;
+  transition: var(--transition); text-align: center;
+}
+.demo-card:hover { border-color: var(--accent); transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+.demo-card .dc-icon { font-size:2.5rem; margin-bottom:12px; display:block; }
+.demo-card .dc-title { font-weight:600; font-size:1rem; margin-bottom:6px; }
+.demo-card .dc-desc { font-size:0.8rem; color:var(--text-secondary); }
+
+/* ========== Toast ========== */
+.toast-container {
+  position: fixed; top: 24px; right: 24px; z-index: 9999;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 20px; font-size:0.9rem;
+  box-shadow: var(--shadow-lg); animation: slideIn 0.3s ease, slideOut 0.3s ease 2.2s forwards;
+  display: flex; align-items: center; gap: 10px; max-width: 400px;
+  backdrop-filter: blur(20px);
+}
+.toast.success { border-color: var(--success); }
+.toast.error { border-color: var(--error); }
+@keyframes slideIn { from { transform:translateX(120%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+@keyframes slideOut { from { transform:translateX(0); opacity:1; } to { transform:translateX(120%); opacity:0; } }
+
+/* ========== Modal ========== */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  animation: fadeIn 0.2s ease;
+}
+.modal {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 32px; max-width: 640px;
+  width: 90%; max-height: 80vh; overflow-y: auto;
+  box-shadow: var(--shadow-lg); animation: scaleIn 0.2s ease;
+}
+.modal-close {
+  position: absolute; top: 16px; right: 16px;
+  background: none; border: none; color: var(--text-muted);
+  font-size: 1.5rem; cursor: pointer; transition: var(--transition);
+}
+.modal-close:hover { color: var(--text-primary); }
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+@keyframes scaleIn { from { transform:scale(0.95); opacity:0; } to { transform:scale(1); opacity:1; } }
+
+/* ========== Guide Steps ========== */
+.guide-steps { display: flex; flex-direction: column; gap: 16px; }
+.guide-step {
+  display: flex; gap: 14px; padding: 14px;
+  background: var(--bg-input); border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+.guide-step .gs-num {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--gradient-1); display: flex;
+  align-items: center; justify-content: center;
+  font-weight: 700; font-size: 0.9rem; flex-shrink: 0;
+}
+.guide-step .gs-content { font-size:0.9rem; }
+.guide-step .gs-content strong { display:block; margin-bottom:2px; }
+
+/* ========== Misc ========== */
+.fade-in { animation: fadeIn 0.5s ease; }
+.hidden { display: none !important; }
+.empty-state { text-align:center; padding:40px 20px; color:var(--text-muted); }
+.empty-state .es-icon { font-size:3rem; display:block; margin-bottom:12px; }
+.mt-12 { margin-top:12px; }
+.mt-16 { margin-top:16px; }
+.mt-24 { margin-top:24px; }
+.text-center { text-align:center; }
+.gap-8 { gap:8px; }
+.flex { display:flex; }
+.flex-wrap { flex-wrap:wrap; }
+.items-center { align-items:center; }
+
+/* ========== Loading Spinner ========== */
+.spinner {
+  width: 24px; height: 24px; border: 3px solid var(--border);
+  border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ========== Polishing indicator ========== */
+.polish-indicator {
+  display: none; align-items: center; gap: 8px;
+  padding: 8px 0; color: var(--accent-light); font-size:0.85rem;
+}
+.polish-indicator.show { display: flex; }
+
+/* ========== Responsive ========== */
+@media(max-width:640px) {
+  .app-container { padding:12px; }
+  header { padding:24px 12px 16px; }
+  .header-logo { font-size:2.2rem; }
+  .card { padding:16px; }
+  .platform-tab { padding:8px 10px; font-size:0.8rem; }
+  .demo-cards { grid-template-columns:1fr; }
+  .output-actions { flex-direction: column; }
+  .output-actions .btn { width:100%; justify-content:center; }
+}
+
+/* ========== Scrollbar ========== */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ========== Selection ========== */
+::selection { background: var(--accent); color: white; }
+
+/* ========== Footer ========== */
+.app-footer {
+  text-align: center; padding: 40px 20px; color: var(--text-muted);
+  font-size: 0.8rem; border-top: 1px solid var(--border); margin-top: 40px;
+}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow bg-glow-1"></div>
+<div class="bg-glow bg-glow-2"></div>
+<div class="bg-glow bg-glow-3"></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="app-container">
+  <!-- Header -->
+  <header>
+    <h1 class="header-logo">播转</h1>
+    <p class="header-sub">AI 播客/音频 → 多平台内容，一键转换</p>
+    <div class="header-badge">
+      <span class="dot"></span> 免费演示版 · 每月3次转换
+    </div>
+  </header>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+    <!-- Left Panel: Input -->
+    <div>
+      <!-- Upload Card -->
+      <div class="card">
+        <div class="card-header">
+          <span class="icon">🎙️</span>
+          <h2>上传音频</h2>
+        </div>
+        <div class="upload-zone" id="uploadZone">
+          <span class="upload-icon">📁</span>
+          <p class="upload-text">点击上传或拖拽音频文件</p>
+          <p class="upload-hint">支持 MP3 / WAV / M4A / OGG · 最大 100MB</p>
+          <input type="file" id="fileInput" accept="audio/*">
+        </div>
+        <div class="file-info" id="fileInfo">
+          <span class="fi-icon">🎵</span>
+          <span class="fi-name" id="fileName"></span>
+          <span class="fi-remove" id="fileRemove" title="移除">✕</span>
+        </div>
+        <div class="audio-player" id="audioPlayer">
+          <div class="ap-controls">
+            <button class="ap-btn" id="apPlay" title="播放/暂停">▶️</button>
+            <div class="ap-progress" id="apProgress">
+              <div class="ap-progress-fill" id="apProgressFill"></div>
+            </div>
+            <span class="ap-time" id="apTime">00:00 / 00:00</span>
+          </div>
+        </div>
+
+        <!-- Convert Button -->
+        <button class="btn btn-primary btn-full mt-16" id="convertBtn" disabled>
+          ⚡ 开始智能转换
+        </button>
+
+        <!-- Progress Bar -->
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <!-- Transcription -->
+        <div class="transcription-box" id="transcriptionBox"></div>
+
+        <!-- Extraction -->
+        <div class="extraction-box hidden" id="extractionBox"></div>
+      </div>
+
+      <!-- Demo Examples Card -->
+      <div class="card mt-24">
+        <div class="card-header">
+          <span class="icon">💡</span>
+          <h2>快速体验</h2>
+        </div>
+        <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:12px;">
+          无需上传音频，选择演示内容即可查看完整效果：
+        </p>
+        <div class="demo-cards">
+          <div class="demo-card" data-demo="tech">
+            <span class="dc-icon">🤖</span>
+            <div class="dc-title">AI技术趋势</div>
+            <div class="dc-desc">关于2026年AI发展趋势的深度讨论</div>
+          </div>
+          <div class="demo-card" data-demo="health">
+            <span class="dc-icon">🧘</span>
+            <div class="dc-title">健康生活方式</div>
+            <div class="dc-desc">讨论睡眠、饮食和运动习惯的养成</div>
+          </div>
+          <div class="demo-card" data-demo="business">
+            <span class="dc-icon">💼</span>
+            <div class="dc-title">创业经验分享</div>
+            <div class="dc-desc">从0到1的创业故事与经验教训</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel: Output -->
+    <div>
+      <!-- Platform Tabs -->
+      <div class="card">
+        <div class="card-header">
+          <span class="icon">📝</span>
+          <h2>生成内容</h2>
+        </div>
+        <div class="platform-tabs" id="platformTabs">
+          <button class="platform-tab active" data-platform="xhs">📕 小红书图文</button>
+          <button class="platform-tab" data-platform="douyin">🎵 抖音脚本</button>
+          <button class="platform-tab" data-platform="gzh">📰 公众号文章</button>
+        </div>
+
+        <!-- Style Selector -->
+        <div style="margin-bottom:16px;">
+          <small style="color:var(--text-muted);display:block;margin-bottom:6px;">写作风格：</small>
+          <div class="style-selector" id="styleSelector">
+            <span class="style-chip active" data-style="casual">💬 口语化</span>
+            <span class="style-chip" data-style="professional">💼 专业</span>
+            <span class="style-chip" data-style="lively">🎉 活泼</span>
+            <span class="style-chip" data-style="formal">📋 正式</span>
+          </div>
+        </div>
+
+        <!-- Output Sections -->
+        <div class="output-section show" id="outputXHS">
+          <div class="output-content" id="contentXHS">
+            <div class="empty-state">
+              <span class="es-icon">📕</span>
+              <p>上传音频或选择演示内容后<br>点击「开始智能转换」生成小红书图文</p>
+            </div>
+          </div>
+          <div class="output-actions mt-12">
+            <button class="btn btn-secondary btn-sm" data-action="polish" data-platform="xhs">✨ AI润色</button>
+            <button class="btn btn-secondary btn-sm" data-action="copy" data-platform="xhs">📋 一键复制</button>
+            <button class="btn btn-secondary btn-sm" data-action="download" data-platform="xhs">💾 导出TXT</button>
+          </div>
+          <div class="polish-indicator" id="polishXHS">
+            <div class="spinner"></div> AI正在润色中...
+          </div>
+        </div>
+
+        <div class="output-section" id="outputDouyin">
+          <div class="output-content" id="contentDouyin">
+            <div class="empty-state">
+              <span class="es-icon">🎵</span>
+              <p>上传音频或选择演示内容后<br>点击「开始智能转换」生成抖音脚本</p>
+            </div>
+          </div>
+          <div class="output-actions mt-12">
+            <button class="btn btn-secondary btn-sm" data-action="polish" data-platform="douyin">✨ AI润色</button>
+            <button class="btn btn-secondary btn-sm" data-action="copy" data-platform="douyin">📋 一键复制</button>
+            <button class="btn btn-secondary btn-sm" data-action="download" data-platform="douyin">💾 导出TXT</button>
+          </div>
+          <div class="polish-indicator" id="polishDouyin">
+            <div class="spinner"></div> AI正在润色中...
+          </div>
+        </div>
+
+        <div class="output-section" id="outputGZH">
+          <div class="output-content" id="contentGZH">
+            <div class="empty-state">
+              <span class="es-icon">📰</span>
+              <p>上传音频或选择演示内容后<br>点击「开始智能转换」生成公众号文章</p>
+            </div>
+          </div>
+          <div class="output-actions mt-12">
+            <button class="btn btn-secondary btn-sm" data-action="polish" data-platform="gzh">✨ AI润色</button>
+            <button class="btn btn-secondary btn-sm" data-action="copy" data-platform="gzh">📋 一键复制</button>
+            <button class="btn btn-secondary btn-sm" data-action="download" data-platform="gzh">💾 导出TXT</button>
+          </div>
+          <div class="polish-indicator" id="polishGZH">
+            <div class="spinner"></div> AI正在润色中...
+          </div>
+        </div>
+      </div>
+
+      <!-- History Card -->
+      <div class="card mt-24 history-panel">
+        <div class="card-header">
+          <span class="icon">📚</span>
+          <h2>历史记录</h2>
+          <button class="btn btn-secondary btn-sm" id="clearHistory" style="margin-left:auto;">🗑️ 清空</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="history-empty">暂无历史记录</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guide Section -->
+  <div class="card mt-24" style="text-align:center;">
+    <h2 style="font-size:1.2rem;margin-bottom:8px;">📖 使用指南</h2>
+    <p style="color:var(--text-secondary);margin-bottom:16px;">三步完成播客内容的多平台分发</p>
+    <button class="btn btn-secondary" id="showGuideBtn">👀 查看完整指南</button>
+  </div>
+
+  <footer class="app-footer">
+    播转 · 让每一次创作都发挥最大价值 | 演示版 v1.0 · 部署于 GitHub Pages
+  </footer>
+</div>
+
+<!-- Guide Modal -->
+<div class="modal-overlay hidden" id="guideModal" style="position:fixed;">
+  <div style="position:relative;max-width:640px;width:90%;">
+    <div class="modal">
+      <button class="modal-close" id="closeGuide" style="position:absolute;">✕</button>
+      <h2 style="font-size:1.3rem;margin-bottom:20px;">📖 使用指南</h2>
+      <div class="guide-steps">
+        <div class="guide-step">
+          <div class="gs-num">1</div>
+          <div class="gs-content">
+            <strong>上传音频文件</strong>
+            支持 MP3、WAV、M4A、OGG 格式。上传后可使用内置播放器预览音频内容。
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="gs-num">2</div>
+          <div class="gs-content">
+            <strong>选择目标平台</strong>
+            切换小红书、抖音、公众号标签页，选择适合的写作风格（口语化/专业/活泼/正式）。
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="gs-num">3</div>
+          <div class="gs-content">
+            <strong>一键转换 & 分发</strong>
+            点击「开始智能转换」生成内容，使用 AI 润色优化，一键复制到各平台发布。
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px;padding:16px;background:var(--bg-input);border-radius:var(--radius);font-size:0.85rem;color:var(--text-secondary);">
+        <strong style="color:var(--accent-light);">💡 提示：</strong> 点击下方「快速体验」卡片可立即查看完整的演示效果，无需上传音频！演示内容包含完整的AI转写、关键信息提取和三种平台格式的输出示例。
+      </div>
+      <div style="margin-top:16px;padding:16px;background:var(--bg-input);border-radius:var(--radius);font-size:0.85rem;color:var(--text-secondary);">
+        <strong style="color:var(--warning);">📌 各平台格式说明：</strong>
+        <ul style="margin:8px 0 0 16px;line-height:1.8;">
+          <li><strong>小红书：</strong>标题 + 正文 + Emoji 点缀 + #话题标签</li>
+          <li><strong>抖音：</strong>口播脚本，包含 30s 和 60s 两个版本 + 画面建议</li>
+          <li><strong>公众号：</strong>完整长文，包含引言/正文/结语 + 排版建议</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== GLOBAL STATE ==========
+const state = {
+  audioFile: null,
+  audioContext: null,
+  audioBuffer: null,
+  audioSource: null,
+  isPlaying: false,
+  currentPlatform: 'xhs',
+  currentStyle: 'casual',
+  currentDemo: null,
+  currentContent: { xhs:'', douyin:'', gzh:'' },
+  history: JSON.parse(localStorage.getItem('podcastRepurposer_history') || '[]'),
+  usageCount: parseInt(localStorage.getItem('podcastRepurposer_usage') || '0')
+};
+
+// ========== UTILITY FUNCTIONS ==========
+function $(sel, parent) { return (parent||document).querySelector(sel); }
+function $$(sel, parent) { return Array.from((parent||document).querySelectorAll(sel)); }
+
+function showToast(message, type='success') {
+  const container = $('#toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const icons = { success:'✅', error:'❌', info:'💡', warning:'⚠️' };
+  toast.innerHTML = `<span>${icons[type]||'✅'}</span> ${message}`;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 2500);
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function saveHistory(platform, title, content) {
+  state.history.unshift({
+    id: Date.now(),
+    platform,
+    title: title.substring(0, 50),
+    content: content.substring(0, 500),
+    fullContent: content,
+    timestamp: new Date().toLocaleString('zh-CN')
+  });
+  if (state.history.length > 20) state.history = state.history.slice(0, 20);
+  localStorage.setItem('podcastRepurposer_history', JSON.stringify(state.history));
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = $('#historyList');
+  if (state.history.length === 0) {
+    list.innerHTML = '<div class="history-empty">暂无历史记录</div>';
+    return;
+  }
+  const platformNames = { xhs:'小红书', douyin:'抖音', gzh:'公众号' };
+  const platformClasses = { xhs:'xhs', douyin:'dy', gzh:'gzh' };
+  list.innerHTML = state.history.map(item => `
+    <div class="history-item" data-id="${item.id}">
+      <span class="hi-platform ${platformClasses[item.platform]||''}">${platformNames[item.platform]||item.platform}</span>
+      <span class="hi-title">${item.title}</span>
+      <span class="hi-time">${item.timestamp}</span>
+      <span class="hi-delete" data-delete="${item.id}">🗑️</span>
+    </div>
+  `).join('');
+
+  // Click to restore
+  $$('.history-item', list).forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.hi-delete')) {
+        const id = parseInt(e.target.closest('.hi-delete').dataset.delete);
+        state.history = state.history.filter(h => h.id !== id);
+        localStorage.setItem('podcastRepurposer_history', JSON.stringify(state.history));
+        renderHistory();
+        showToast('已删除记录', 'info');
+        return;
+      }
+      const item = state.history.find(h => h.id === parseInt(el.dataset.id));
+      if (item) {
+        switchTab(item.platform);
+        const contentEl = $(`#content${item.platform === 'douyin' ? 'Douyin' : item.platform.toUpperCase().replace('GZH','GZH')}`);
+        // Normalize platform key for content
+        let platKey = item.platform;
+        if (platKey === 'douyin') platKey = 'douyin';
+        if (platKey === 'gzh') platKey = 'gzh';
+        contentEl.textContent = item.fullContent;
+        showToast(`已恢复: ${item.title}`, 'info');
+      }
+    });
+  });
+}
+
+// ========== DEMO DATA ==========
+const demos = {
+  tech: {
+    title: 'AI技术趋势深度对话',
+    transcription: `[主持人]: 欢迎收听本期《科技前沿》播客！今天我们请到了AI研究员张博士，来聊聊2026年人工智能的最新发展趋势。
+
+[张博士]: 谢谢邀请！2026年确实是非常关键的一年。我们看到几个重要的变化：第一，大模型正在从"通用"走向"垂直"，行业专用的AI模型越来越成熟。
+
+[主持人]: 能具体举个例子吗？
+
+[张博士]: 比如医疗领域，现在有专门针对影像诊断的AI模型，准确率已经超过了经验丰富的放射科医生。还有法律AI，能在一分钟内审阅几百页的合同文件。
+
+[主持人]: 听起来很震撼。那么在内容创作方面呢？
+
+[张博士]: 这正是另一个热点。AI辅助内容创作已经不再是简单的文字生成，而是进入了"全链路创作"阶段。从选题策划、素材收集、初稿撰写到多平台分发，AI可以参与每一个环节。
+
+[主持人]: 这对于内容创作者来说意味着什么？
+
+[张博士]: 意味着效率的极大提升！一个播客创作者，以前做一期节目可能需要花2-3小时录制，再花2-3小时剪辑，然后还要分别写小红书、抖音、公众号的文案，又要花好几小时。现在有了AI工具，整个流程可以缩短到原来的三分之一。
+
+[主持人]: 太让人期待了！那么企业和个人应该怎么应对这个变化？
+
+[张博士]: 关键不是"AI会不会替代人"，而是"会用AI的人会替代不会用AI的人"。建议大家积极拥抱AI工具，把它当作效率放大器，而不是威胁。`,
+    extraction: [
+      { icon:'🎯', label:'核心主题', text:'2026年AI发展趋势：垂直化、全链路创作、AI效率工具' },
+      { icon:'💡', label:'关键观点', text:'"会用AI的人会替代不会用AI的人"，AI是效率放大器而非威胁' },
+      { icon:'📊', label:'数据亮点', text:'医疗AI准确率超资深医生；内容创作效率可提升至原来的3倍' },
+      { icon:'🏷️', label:'关键词', text:'大模型、垂直AI、内容创作、全链路、效率提升、AI工具' }
+    ]
+  },
+  health: {
+    title: '健康生活方式的科学养成',
+    transcription: `[主播]: 大家好，欢迎来到《健康生活家》！今天聊聊如何科学地养成健康的生活方式。
+
+[嘉宾李医生]: 很多人在健康管理上有个误区，总想一步到位——同时开始早睡、运动、健康饮食，结果三天就放弃了。科学的方法是"习惯叠加"。
+
+[主播]: 什么是习惯叠加？
+
+[嘉宾李医生]: 就是每次只培养一个微小的习惯。比如这周只在睡前放下手机15分钟，下周再加上饭后散步10分钟。这样逐层叠加，成功率能提高80%。
+
+[主播]: 饮食方面呢？
+
+[嘉宾李医生]: 推荐"餐盘法则"：每餐一半蔬菜水果，四分之一优质蛋白，四分之一全谷物。不需要计算卡路里，简单易行。
+
+[主播]: 运动有什么建议？
+
+[嘉宾李医生]: 每周150分钟中等强度运动是最佳值。关键是找到你真正喜欢的运动——跳舞、游泳、徒步都算。喜欢的才能坚持。
+
+[主播]: 睡眠呢？
+
+[嘉宾李医生]: 固定起床时间比固定入睡时间更重要。每天早上同一时间起床，哪怕周末也一样，两周后你的生物钟就会自动调整。`,
+    extraction: [
+      { icon:'🎯', label:'核心主题', text:'科学养成健康生活习惯：习惯叠加法、餐盘法则、运动原则' },
+      { icon:'💡', label:'关键观点', text:'习惯叠加让成功率提高80%；固定起床时间比固定入睡时间更重要' },
+      { icon:'📊', label:'数据亮点', text:'每周150分钟中等强度运动；每餐半盘蔬果+1/4蛋白+1/4谷物' },
+      { icon:'🏷️', label:'关键词', text:'习惯叠加、餐盘法则、生物钟、中等强度运动、健康饮食' }
+    ]
+  },
+  business: {
+    title: '从0到1的创业经验分享',
+    transcription: `[主持人]: 欢迎收听《创业者说》！今天请到了连续创业者王总，他的SaaS公司去年营收突破了5000万。
+
+[王总]: 大家好！其实这个成绩来得不容易。我们第一年几乎没有收入，全靠信念撑着。
+
+[主持人]: 最难的时候是什么？
+
+[王总]: 账上只剩3个月现金流的时候。那时候团队从15人裁到5人，但核心成员都留下来了。这个决定很痛苦，但保住了公司的命。
+
+[主持人]: 转折点在哪里？
+
+[王总]: 我们做了一个关键决策——砍掉80%的功能，只保留最核心的一个。结果用户反而更喜欢了。Less is more这句话在创业中太重要了。
+
+[主持人]: 给想创业的人有什么建议？
+
+[王总]: 三条建议：第一，先验证需求再写代码，别自嗨；第二，前100个用户亲自服务，你才能真正理解用户；第三，现金流永远比增长重要，活下来就有机会。`,
+    extraction: [
+      { icon:'🎯', label:'核心主题', text:'创业生存法则：需求验证、聚焦核心功能、现金流管理' },
+      { icon:'💡', label:'关键观点', text:'Less is more——砍掉80%功能后用户反而更喜欢；前100个用户亲自服务' },
+      { icon:'📊', label:'数据亮点', text:'从15人裁到5人渡过难关；聚焦单一功能后获用户认可' },
+      { icon:'🏷️', label:'关键词', text:'创业、SaaS、需求验证、MVP、现金流、用户服务、聚焦' }
+    ]
+  }
+};
+
+// ========== CONTENT GENERATORS ==========
+function generateXHSContent(demo, style) {
+  const data = demos[demo];
+  const stylePrefix = {
+    casual: { tone:'日常分享', emoji:['😊','💡','✨','🔥','👀'] },
+    professional: { tone:'专业解读', emoji:['📊','🎯','💼','📈','✅'] },
+    lively: { tone:'欢乐分享', emoji:['🎉','🤩','💃','🔥','🌟'] },
+    formal: { tone:'深度分析', emoji:['📝','🔍','📌','💎','🎓'] }
+  }[style];
+
+  const extract = data.extraction;
+  return `【${data.title}——${stylePrefix.tone}】
+
+${stylePrefix.emoji[0]} 核心观点：
+${extract[1].text}
+
+${stylePrefix.emoji[1]} 重点内容：
+${extract[0].text}
+
+${stylePrefix.emoji[2]} 我的收获：
+这期内容真的让人受益匪浅！${extract[1].text.split('"')[1] || extract[1].text}，这句话让我印象特别深刻。
+
+${stylePrefix.emoji[3]} 推荐理由：
+如果你也对${extract[3].text.split('、').slice(0,3).join('/')}感兴趣，一定要听听这期！
+
+${stylePrefix.emoji[4]} 总结：
+${data.transcription.split('\\n').filter(l=>l.includes('主持人')||l.includes('主播')).slice(-1)[0]?.replace(/\[.*?\]:\s*/,'') || '强烈推荐这期内容！'}
+
+---
+#播客推荐 #${data.title.split('的')[0]} #知识分享 #内容创作 #效率提升 #学习日常 #个人成长`;
+}
+
+function generateDouyinContent(demo, style) {
+  const data = demos[demo];
+  const extract = data.extraction;
+
+  const hooks = {
+    casual: ['你有没有想过...', '今天来聊一个很接地气的话题...', '说实话，我以前也以为...'],
+    professional: ['数据显示一个重要趋势...', '今天分享一个专业洞察...', '在行业深耕多年，我发现...'],
+    lively: ['救命！这个发现也太炸裂了吧！', '姐妹们！今天分享一个宝藏干货！', '天呐！原来我一直都理解错了！'],
+    formal: ['基于最新研究，我们观察到...', '今天我们来深入分析一个话题...', '根据权威数据显示...']
+  };
+
+  const transitions = {
+    casual: ['那到底是怎么回事呢？', '咱们接着往下说...', '重点来了！'],
+    professional: ['我们来具体分析一下...', '关键数据在这里...', '核心技术点如下：'],
+    lively: ['重点来啦！敲黑板！', '注意听！这里才是精华！', '知识点来了！码住！'],
+    formal: ['接下来我们逐一分析...', '以下是详细解读...', '核心要点如下：']
+  }[style];
+
+  const hookChoice = hooks[style];
+
+  return `【30秒版本】
+${hookChoice[0]}
+${extract[0].text.split('：')[1]||extract[0].text}
+记住这句话：${extract[1].text}
+关注我，下期更精彩！
+#播客 #知识分享 #干货
+
+【60秒版本】
+${hookChoice[1]}
+💬 先问大家一个问题：${data.transcription.split('\\n')[3]?.replace(/\[.*?\]:\s*/,'')||'这个话题你怎么看？'}
+
+📊 数据显示：${extract[2].text}
+
+${transitions}
+💡 核心观点：${extract[1].text}
+
+🎯 三个关键要点：
+① ${extract[0].text.split('：')[1]?.split('、')[0]||'第一点'}
+② ${extract[0].text.split('：')[1]?.split('、')[1]||'第二点'}
+③ ${extract[0].text.split('：')[1]?.split('、')[2]||'第三点'}
+
+📸 画面建议：人物出镜口播 + 关键文字叠加 + BGM轻快节奏
+
+如果觉得有用，记得点赞收藏，转发给需要的朋友！
+#干货分享 #播客推荐 #知识付费 #自我提升`;
+}
+
+function generateGZHContent(demo, style) {
+  const data = demos[demo];
+  const extract = data.extraction;
+
+  const openings = {
+    casual: `最近听了一期很不错的播客，关于${data.title.split('的')[0]||data.title}的讨论让我感触很深。今天想跟大家一起聊聊这个话题。`,
+    professional: `在当今快速变化的时代，${data.title.split('的')[0]||data.title}已成为业界广泛关注的话题。本文将基于最新讨论，为您深度解读其中关键要点。`,
+    lively: `朋友们！！！我最近发现了一期宝藏播客，信息量爆炸💥 关于${data.title.split('的')[0]||data.title}，简直打开新世界！今天必须跟大家分享！`,
+    formal: `${data.title.split('的')[0]||data.title}是当前备受关注的议题。本文将从多维度展开分析，为读者提供系统性参考。`
+  }[style];
+
+  const closings = {
+    casual: `\n好了，今天的分享就到这里。希望对你有所启发，咱们下期见～`,
+    professional: `\n综上所述，${data.title.split('的')[0]||data.title}的发展趋势值得持续关注。我们将继续为您带来前沿分析。`,
+    lively: `\n好啦宝子们！这期的干货就是这些！快去实践起来！记得留言告诉我你的想法哦～`,
+    formal: `\n以上是本期内容的完整解读。欢迎读者积极探讨，共同推进相关领域的发展。`
+  }[style];
+
+  return `【${data.title}】
+
+${openings}
+
+▎一、核心观点
+
+${extract[1].text}
+
+这个观点之所以重要，是因为它触及了当前${data.title.split('的')[0]||data.title}领域最核心的问题——如何在快速变化的时代中保持竞争力。
+
+▎二、关键数据与事实
+
+${extract[2].text}
+
+这些数据充分说明了${extract[0].text.split('：')[1]?.split('、')[0]||'该领域'}的重要性和紧迫性。数字背后反映的是整个行业的变革方向。
+
+▎三、深入解读
+
+${data.transcription.split('\\n').filter(l=>l.includes('博士')||l.includes('医生')||l.includes('总')).slice(0,3).map(l=>l.replace(/\[.*?\]:\s*/,'')).join('\\n\\n')}
+
+从专家的分析中我们可以提炼出三个层面的思考：
+1. **认知层面**：${extract[1].text.split('"')[1]||'改变思维模式是第一步'}
+2. **行动层面**：从${extract[3].text.split('、')[0]||'实践'}开始，逐步推进
+3. **趋势层面**：整个行业正在向${extract[3].text.split('、')[1]||extract[3].text.split('、')[0]||'新方向'}演进
+
+▎四、实操建议
+
+${extract[0].text}
+
+建议大家从今天开始，至少在${extract[3].text.split('、')[0]||'一个方面'}做出改变。记住：${extract[1].text}
+
+▎写在最后
+
+本期内容涉及的关键词：${extract[3].text}
+
+${closings}
+
+---
+
+*本文内容由播转AI基于播客内容自动生成，经人工整理发布。*
+*如果觉得有帮助，欢迎点赞、在看、转发三连支持！*`;
+}
+
+function polishContent(content, platform, style) {
+  // Simulate AI polishing - add minor variations
+  const prefixes = [
+    '🔥 精华版 | ', '✨ 优化版 | ', '💎 精选 | ', '📌 推荐 | '
+  ];
+  const suffixes = [
+    '\n\n——让好内容被更多人看到',
+    '\n\n📢 欢迎点赞收藏转发',
+    '\n\n💬 评论区聊聊你的看法',
+    '\n\n⭐ 收藏起来慢慢看'
+  ];
+
+  if (platform === 'xhs') {
+    // Add some extra emojis and polish
+    return content
+      .replace(/核心观点：/g, '🔥 核心观点：')
+      .replace(/重点内容：/g, '📌 重点内容：')
+      .replace(/我的收获：/g, '💡 我的收获：')
+      .replace(/\n---\n/g, '\n\n' + '─'.repeat(20) + '\n\n') 
+      + '\n#内容创作者 #AI工具 #效率神器';
+  }
+  if (platform === 'douyin') {
+    return content
+      .replace(/【(\d+)秒版本】/g, '⚡【$1秒版本】')
+      .replace(/#/g, ' #')
+      + '\n\n🎬 拍摄Tips：表情自然，语速适中，加入手势会更生动哦～';
+  }
+  if (platform === 'gzh') {
+    return content
+      .replace(/▎/g, '✦ ')
+      .replace(/\*\*(.*?)\*\*/g, '「$1」')
+      + '\n\n> 如果你觉得这篇文章有帮助，请分享给更多的朋友。';
+  }
+  return content;
+}
+
+// ========== EVENT HANDLERS ==========
+// File Upload
+const uploadZone = $('#uploadZone');
+const fileInput = $('#fileInput');
+const fileInfo = $('#fileInfo');
+const fileName = $('#fileName');
+const fileRemove = $('#fileRemove');
+const audioPlayer = $('#audioPlayer');
+const convertBtn = $('#convertBtn');
+
+uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => { uploadZone.classList.remove('drag-over'); });
+uploadZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const files = e.dataTransfer.files;
+  if (files.length > 0) handleFile(files[0]);
+});
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length > 0) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.type.startsWith('audio/')) {
+    showToast('请上传音频文件（MP3/WAV/M4A/OGG）', 'error');
+    return;
+  }
+  if (file.size > 100 * 1024 * 1024) {
+    showToast('文件大小不能超过100MB', 'error');
+    return;
+  }
+  state.audioFile = file;
+  fileName.textContent = file.name;
+  fileInfo.classList.add('show');
+  uploadZone.style.display = 'none';
+  convertBtn.disabled = false;
+  initAudioPlayer(file);
+}
+
+fileRemove.addEventListener('click', () => {
+  state.audioFile = null;
+  stopAudio();
+  fileInfo.classList.remove('show');
+  uploadZone.style.display = '';
+  audioPlayer.classList.remove('show');
+  convertBtn.disabled = true;
+  $('#transcriptionBox').classList.remove('show');
+  $('#extractionBox').classList.add('hidden');
+  fileInput.value = '';
+});
+
+// Audio Player
+async function initAudioPlayer(file) {
+  if (!state.audioContext) {
+    state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  const arrayBuffer = await file.arrayBuffer();
+  state.audioBuffer = await state.audioContext.decodeAudioData(arrayBuffer);
+  audioPlayer.classList.add('show');
+}
+
+function playAudio() {
+  if (!state.audioBuffer) return;
+  if (state.isPlaying) {
+    state.audioSource?.stop();
+    state.isPlaying = false;
+    $('#apPlay').textContent = '▶️';
+    return;
+  }
+  state.audioSource = state.audioContext.createBufferSource();
+  state.audioSource.buffer = state.audioBuffer;
+  state.audioSource.connect(state.audioContext.destination);
+  state.audioSource.start(0);
+  state.isPlaying = true;
+  $('#apPlay').textContent = '⏸️';
+  
+  state.audioSource.onended = () => {
+    state.isPlaying = false;
+    $('#apPlay').textContent = '▶️';
+    $('#apProgressFill').style.width = '0%';
+    $('#apTime').textContent = `00:00 / ${formatTime(state.audioBuffer.duration)}`;
+  };
+
+  // Update progress
+  const startTime = state.audioContext.currentTime;
+  const duration = state.audioBuffer.duration;
+  state._progressInterval = setInterval(() => {
+    const elapsed = state.audioContext.currentTime - startTime;
+    const pct = Math.min(elapsed / duration * 100, 100);
+    $('#apProgressFill').style.width = pct + '%';
+    $('#apTime').textContent = `${formatTime(elapsed)} / ${formatTime(duration)}`;
+    if (elapsed >= duration) {
+      clearInterval(state._progressInterval);
+      state.isPlaying = false;
+      $('#apPlay').textContent = '▶️';
+    }
+  }, 100);
+}
+
+function stopAudio() {
+  try { state.audioSource?.stop(); } catch(e) {}
+  state.isPlaying = false;
+  $('#apPlay').textContent = '▶️';
+  $('#apProgressFill').style.width = '0%';
+  if (state._progressInterval) clearInterval(state._progressInterval);
+}
+
+$('#apPlay').addEventListener('click', playAudio);
+$('#apProgress').addEventListener('click', (e) => {
+  if (!state.audioBuffer) return;
+  const rect = e.target.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  const newTime = pct * state.audioBuffer.duration;
+  stopAudio();
+  state.audioSource = state.audioContext.createBufferSource();
+  state.audioSource.buffer = state.audioBuffer;
+  state.audioSource.connect(state.audioContext.destination);
+  state.audioSource.start(0, newTime);
+  state.isPlaying = true;
+  $('#apPlay').textContent = '⏸️';
+
+  const startTime = state.audioContext.currentTime;
+  const duration = state.audioBuffer.duration;
+  state._progressInterval = setInterval(() => {
+    const elapsed = state.audioContext.currentTime - startTime + newTime;
+    const pct2 = Math.min(elapsed / duration * 100, 100);
+    $('#apProgressFill').style.width = pct2 + '%';
+    $('#apTime').textContent = `${formatTime(elapsed)} / ${formatTime(duration)}`;
+    if (elapsed >= duration) {
+      clearInterval(state._progressInterval);
+      state.isPlaying = false;
+      $('#apPlay').textContent = '▶️';
+    }
+  }, 100);
+});
+
+// Platform Tabs
+$$('#platformTabs .platform-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    $$('#platformTabs .platform-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.currentPlatform = tab.dataset.platform;
+    $('#outputXHS').classList.toggle('show', state.currentPlatform === 'xhs');
+    $('#outputDouyin').classList.toggle('show', state.currentPlatform === 'douyin');
+    $('#outputGZH').classList.toggle('show', state.currentPlatform === 'gzh');
+  });
+});
+
+function switchTab(platform) {
+  $$('#platformTabs .platform-tab').forEach(t => t.classList.remove('active'));
+  const tab = $(`#platformTabs [data-platform="${platform}"]`);
+  if (tab) tab.classList.add('active');
+  state.currentPlatform = platform;
+  $('#outputXHS').classList.toggle('show', platform === 'xhs');
+  $('#outputDouyin').classList.toggle('show', platform === 'douyin');
+  $('#outputGZH').classList.toggle('show', platform === 'gzh');
+}
+
+// Style Selector
+$$('#styleSelector .style-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    $$('#styleSelector .style-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.currentStyle = chip.dataset.style;
+
+    // Regenerate if we have demo content loaded
+    if (state.currentDemo) {
+      const plat = state.currentPlatform;
+      let content = '';
+      if (plat === 'xhs') content = generateXHSContent(state.currentDemo, state.currentStyle);
+      else if (plat === 'douyin') content = generateDouyinContent(state.currentDemo, state.currentStyle);
+      else if (plat === 'gzh') content = generateGZHContent(state.currentDemo, state.currentStyle);
+      
+      state.currentContent[plat] = content;
+      updateOutputDisplay(plat, content);
+    }
+  });
+});
+
+// ========== CONVERT BUTTON ==========
+$('#convertBtn').addEventListener('click', async () => {
+  if (!state.audioFile && !state.currentDemo) {
+    showToast('请先上传音频或选择演示内容', 'warning');
+    return;
+  }
+
+  // Usage limit check
+  if (state.usageCount >= 3 && !state.currentDemo) {
+    showToast('免费版每月3次转换已用完！升级Pro享无限转换 ✨', 'warning');
+    return;
+  }
+
+  // Show progress
+  const progressBar = $('#progressBar');
+  const progressFill = $('#progressFill');
+  const transcriptionBox = $('#transcriptionBox');
+  const extractionBox = $('#extractionBox');
+
+  progressBar.classList.add('show');
+  convertBtn.disabled = true;
+  convertBtn.innerHTML = '<div class="spinner"></div> 正在转换中...';
+
+  // Simulate AI processing stages
+  const stages = [
+    { pct: 25, text: '正在识别语音...' },
+    { pct: 50, text: '提取关键信息...' },
+    { pct: 75, text: '生成平台内容...' },
+    { pct: 100, text: '完成！' }
+  ];
+
+  for (const stage of stages) {
+    await new Promise(r => setTimeout(r, 600 + Math.random() * 400));
+    progressFill.style.width = stage.pct + '%';
+  }
+
+  // Pick demo data
+  let demoKey = state.currentDemo || 'tech';
+  const data = demos[demoKey];
+
+  // Display transcription
+  transcriptionBox.classList.add('show');
+  transcriptionBox.innerHTML = `<strong style="color:var(--accent-light);">📝 AI 转写结果：</strong><br><br>` +
+    data.transcription.split('\n').filter(l=>l.trim()).map(line => {
+      if (line.startsWith('[')) return `<span style="color:var(--accent-light);">${line}</span>`;
+      return line;
+    }).join('<br>');
+
+  // Display extraction
+  extractionBox.classList.remove('hidden');
+  extractionBox.innerHTML = `<strong style="color:var(--warning);display:block;margin-bottom:8px;">🔍 关键内容提取</strong>` +
+    data.extraction.map(item => `
+      <div class="extraction-item">
+        <span class="ei-icon">${item.icon}</span>
+        <div>
+          <div class="ei-label">${item.label}</div>
+          <div class="ei-text">${item.text}</div>
+        </div>
+      </div>
+    `).join('');
+
+  // Generate content for all platforms
+  const plat = state.currentPlatform;
+  let content = '';
+  if (plat === 'xhs') content = generateXHSContent(demoKey, state.currentStyle);
+  else if (plat === 'douyin') content = generateDouyinContent(demoKey, state.currentStyle);
+  else if (plat === 'gzh') content = generateGZHContent(demoKey, state.currentStyle);
+
+  state.currentContent[plat] = content;
+  state.currentDemo = demoKey;
+  updateOutputDisplay(plat, content);
+
+  // Save to history
+  const platformNames = { xhs:'小红书', douyin:'抖音', gzh:'公众号' };
+  saveHistory(plat, `${data.title} - ${platformNames[plat]}`);
+
+  // Update usage
+  state.usageCount++;
+  localStorage.setItem('podcastRepurposer_usage', state.usageCount);
+
+  // Reset
+  setTimeout(() => {
+    progressBar.classList.remove('show');
+    progressFill.style.width = '0%';
+    convertBtn.disabled = false;
+    convertBtn.innerHTML = '⚡ 开始智能转换';
+    showToast('转换完成！内容已生成', 'success');
+    // Scroll to output
+    $('#outputXHS').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 500);
+});
+
+function updateOutputDisplay(platform, content) {
+  const contentMap = {
+    xhs: 'contentXHS',
+    douyin: 'contentDouyin',
+    gzh: 'contentGZH'
+  };
+  const el = $('#' + contentMap[platform]);
+  if (el) {
+    el.textContent = content;
+    el.classList.remove('empty-state'); // Remove empty state styling if it had it
+  }
+}
+
+// ========== ACTION BUTTONS (Polish, Copy, Download) ==========
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const platform = btn.dataset.platform;
+  const platKey = platform;
+
+  if (action === 'polish') {
+    // Show polish indicator
+    const indicator = $(`#polish${platform === 'xhs' ? 'XHS' : platform === 'douyin' ? 'Douyin' : 'GZH'}`);
+    if (indicator) {
+      indicator.classList.add('show');
+      const content = state.currentContent[platKey] || '';
+      if (!content) {
+        indicator.classList.remove('show');
+        showToast('请先生成内容', 'warning');
+        return;
+      }
+      setTimeout(() => {
+        const polished = polishContent(content, platKey, state.currentStyle);
+        state.currentContent[platKey] = polished;
+        updateOutputDisplay(platKey, polished);
+        indicator.classList.remove('show');
+        showToast('✨ AI润色完成！', 'success');
+      }, 1200 + Math.random() * 800);
+    }
+  }
+
+  if (action === 'copy') {
+    const content = state.currentContent[platKey] || '';
+    if (!content) {
+      showToast('请先生成内容', 'warning');
+      return;
+    }
+    navigator.clipboard.writeText(content).then(() => {
+      showToast('已复制到剪贴板！', 'success');
+    }).catch(() => {
+      // Fallback
+      const textarea = document.createElement('textarea');
+      textarea.value = content;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('已复制到剪贴板！', 'success');
+    });
+  }
+
+  if (action === 'download') {
+    const content = state.currentContent[platKey] || '';
+    if (!content) {
+      showToast('请先生成内容', 'warning');
+      return;
+    }
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const names = { xhs:'小红书图文', douyin:'抖音脚本', gzh:'公众号文章' };
+    a.href = url;
+    a.download = `播转_${names[platKey]}_${new Date().toISOString().slice(0,10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('已下载文件！', 'success');
+  }
+});
+
+// ========== DEMO CARDS ==========
+$$('.demo-card').forEach(card => {
+  card.addEventListener('click', () => {
+    const demo = card.dataset.demo;
+    state.currentDemo = demo;
+    const data = demos[demo];
+
+    // Show transcription
+    const transcriptionBox = $('#transcriptionBox');
+    transcriptionBox.classList.add('show');
+    transcriptionBox.innerHTML = `<strong style="color:var(--accent-light);">📝 AI 转写结果（演示）：</strong><br><br>` +
+      data.transcription.split('\n').filter(l=>l.trim()).map(line => {
+        if (line.startsWith('[')) return `<span style="color:var(--accent-light);">${line}</span>`;
+        return line;
+      }).join('<br>');
+
+    // Show extraction
+    const extractionBox = $('#extractionBox');
+    extractionBox.classList.remove('hidden');
+    extractionBox.innerHTML = `<strong style="color:var(--warning);display:block;margin-bottom:8px;">🔍 关键内容提取</strong>` +
+      data.extraction.map(item => `
+        <div class="extraction-item">
+          <span class="ei-icon">${item.icon}</span>
+          <div>
+            <div class="ei-label">${item.label}</div>
+            <div class="ei-text">${item.text}</div>
+          </div>
+        </div>
+      `).join('');
+
+    // Generate content for current platform
+    const plat = state.currentPlatform;
+    let content = '';
+    if (plat === 'xhs') content = generateXHSContent(demo, state.currentStyle);
+    else if (plat === 'douyin') content = generateDouyinContent(demo, state.currentStyle);
+    else if (plat === 'gzh') content = generateGZHContent(demo, state.currentStyle);
+
+    state.currentContent[plat] = content;
+    updateOutputDisplay(plat, content);
+
+    // Also pre-generate other platforms
+    ['xhs','douyin','gzh'].forEach(p => {
+      if (p !== plat) {
+        if (p === 'xhs') state.currentContent[p] = generateXHSContent(demo, state.currentStyle);
+        else if (p === 'douyin') state.currentContent[p] = generateDouyinContent(demo, state.currentStyle);
+        else if (p === 'gzh') state.currentContent[p] = generateGZHContent(demo, state.currentStyle);
+      }
+    });
+
+    // Save to history
+    const platformNames = { xhs:'小红书', douyin:'抖音', gzh:'公众号' };
+    saveHistory(plat, `${data.title} - ${platformNames[plat]}`);
+
+    // Enable convert button
+    convertBtn.disabled = false;
+
+    showToast(`已加载演示：「${data.title}」`, 'info');
+
+    // Scroll to output
+    setTimeout(() => {
+      $('#outputXHS').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 200);
+  });
+});
+
+// ========== GUIDE MODAL ==========
+$('#showGuideBtn').addEventListener('click', () => {
+  $('#guideModal').classList.remove('hidden');
+});
+$('#closeGuide').addEventListener('click', () => {
+  $('#guideModal').classList.add('hidden');
+});
+$('#guideModal').addEventListener('click', (e) => {
+  if (e.target === $('#guideModal')) $('#guideModal').classList.add('hidden');
+});
+
+// ========== CLEAR HISTORY ==========
+$('#clearHistory').addEventListener('click', () => {
+  if (state.history.length === 0) return;
+  if (confirm('确定要清空所有历史记录吗？此操作不可恢复。')) {
+    state.history = [];
+    localStorage.removeItem('podcastRepurposer_history');
+    renderHistory();
+    showToast('历史记录已清空', 'info');
+  }
+});
+
+// ========== KEYBOARD SHORTCUTS ==========
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    $('#guideModal').classList.add('hidden');
+  }
+  // Ctrl+Enter to convert
+  if (e.ctrlKey && e.key === 'Enter' && !convertBtn.disabled) {
+    convertBtn.click();
+  }
+});
+
+// ========== INIT ==========
+function init() {
+  renderHistory();
+  // Load last demo content into output if history exists
+  if (state.history.length > 0) {
+    const last = state.history[0];
+    const contentMap = {
+      xhs: 'contentXHS',
+      douyin: 'contentDouyin',
+      gzh: 'contentGZH'
+    };
+    const elId = contentMap[last.platform];
+    if (elId) {
+      const el = $('#' + elId);
+      if (el) el.textContent = last.fullContent;
+      state.currentContent[last.platform] = last.fullContent;
+    }
+  }
+}
+
+init();
+</script>
+</body>
+</html>
